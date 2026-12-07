@@ -1,0 +1,15 @@
+.venv/
+uploads/
+
+__pycache__/
+.pytest_cache/
+.pytest-tmp/
+.mypy_cache/
+.env
+.env.*
+!.env.example
+*.py[cod]
+models/
+*.pt
+*.onnx
+*.pth

@@ -1,0 +1,258 @@
+{
+  "version": "1.1.0",
+  "compiled_on": "2026-12-07",
+  "sources": [
+    {
+      "id": "aad-acne-skin-care",
+      "title": "6 skin care habits that can clear acne",
+      "url": "https://www.aad.org/public/diseases/acne/skin-care/tips"
+    },
+    {
+      "id": "aad-acne-treatment",
+      "title": "Acne: Diagnosis and treatment",
+      "url": "https://www.aad.org/public/diseases/acne/derm-treat/treat"
+    },
+    {
+      "id": "aad-benzoyl-peroxide",
+      "title": "Benzoyl peroxide FAQs",
+      "url": "https://www.aad.org/public/diseases/a-z/benzoyl-peroxide-faqs"
+    },
+    {
+      "id": "aad-acne-moisturizer",
+      "title": "Moisturizer: Why you may need it if you have acne",
+      "url": "https://www.aad.org/public/diseases/acne/skin-care/moisturizer"
+    },
+    {
+      "id": "cc-skin-ingredients",
+      "title": "Understanding the ingredients in your skin care products",
+      "url": "https://health.clevelandclinic.org/skin-care-ingredients-explained"
+    },
+    {
+      "id": "cc-niacinamide",
+      "title": "Top 6 Benefits of Niacinamide",
+      "url": "https://health.clevelandclinic.org/niacinamide"
+    },
+    {
+      "id": "cc-hyaluronic-acid",
+      "title": "Hyaluronic Acid: What It Is, Benefits and Uses",
+      "url": "https://my.clevelandclinic.org/health/articles/22915-hyaluronic-acid"
+    },
+    {
+      "id": "cc-vitamin-c",
+      "title": "What Can Vitamin C Do for Your Skin?",
+      "url": "https://health.clevelandclinic.org/vitamin-c-serum"
+    },
+    {
+      "id": "cc-glycolic-acid",
+      "title": "How Should You Use Glycolic Acid?",
+      "url": "https://health.clevelandclinic.org/glycolic-acid"
+    },
+    {
+      "id": "cc-facial-acids",
+      "title": "Facial Acids: Know What You Need in Your Skin Care Routine",
+      "url": "https://health.clevelandclinic.org/guide-to-facial-acids"
+    }
+  ],
+  "ingredients": [
+    {
+      "id": "niacinamide",
+      "name": "Niacinamide",
+      "aliases": ["niacinamide", "nicotinamide", "vitamin b3"],
+      "general_purpose": "A cosmetic skin-conditioning ingredient used in some leave-on products. Effects depend on the complete formula and individual tolerance.",
+      "suitable_skin_types": [],
+      "suitability_note": "No skin-type-specific suitability is asserted in this guide.",
+      "irritation_concerns": ["Any product can irritate or cause an individual reaction."],
+      "precautions": ["Patch test a new product and follow its label."],
+      "compatibility_notes": ["This app does not assess product combinations; introduce one new product at a time."],
+      "recommendation_eligible": false,
+      "sources": ["cc-niacinamide", "cc-skin-ingredients"]
+    },
+    {
+      "id": "salicylic_acid",
+      "name": "Salicylic acid",
+      "aliases": ["salicylic acid", "salicylate", "bha"],
+      "general_purpose": "A topical acne ingredient; the AAD describes it as helping open clogged pores and exfoliate skin.",
+      "suitable_skin_types": [],
+      "suitability_note": "The AAD source does not establish suitability by the profile skin-type labels used by this app.",
+      "irritation_concerns": ["Acne products may dry or irritate skin."],
+      "precautions": [
+        "Use only according to the product label; introduce one new active product at a time.",
+        "Patch test first and stop if persistent irritation occurs."
+      ],
+      "compatibility_notes": ["This app does not assess active-ingredient combinations; ask a qualified professional if you plan to combine active products."],
+      "recommendation_eligible": true,
+      "sources": ["aad-acne-treatment", "aad-acne-moisturizer", "cc-facial-acids"]
+    },
+    {
+      "id": "benzoyl_peroxide",
+      "name": "Benzoyl peroxide",
+      "aliases": ["benzoyl peroxide", "bpo"],
+      "general_purpose": "An active ingredient in non-prescription and prescription acne products.",
+      "suitable_skin_types": [],
+      "suitability_note": "Selection should be based on the product label and individual tolerance, not inferred from an image.",
+      "irritation_concerns": ["Acne products may dry or irritate skin."],
+      "precautions": [
+        "Follow package storage and use instructions.",
+        "Patch test first; ask a clinician or pharmacist if uncertain."
+      ],
+      "compatibility_notes": ["This app does not assess active-ingredient combinations; follow product directions and ask a qualified professional if combining actives."],
+      "recommendation_eligible": false,
+      "sources": ["aad-acne-treatment", "aad-benzoyl-peroxide", "aad-acne-moisturizer"]
+    },
+    {
+      "id": "hyaluronic_acid",
+      "name": "Hyaluronic acid",
+      "aliases": ["hyaluronic acid", "sodium hyaluronate"],
+      "general_purpose": "A humectant commonly used in moisturizing formulas; this guide makes no treatment or outcome claim.",
+      "suitable_skin_types": [],
+      "suitability_note": "Choose a complete product based on personal tolerance; this ingredient alone does not determine suitability.",
+      "irritation_concerns": ["Reactions may depend on the full product formula."],
+      "precautions": ["Patch test a new product and follow its label."],
+      "compatibility_notes": ["Check the complete product label; this app does not assess ingredient combinations."],
+      "recommendation_eligible": false,
+      "sources": ["cc-hyaluronic-acid", "cc-skin-ingredients"]
+    },
+    {
+      "id": "ceramides",
+      "name": "Ceramides",
+      "aliases": ["ceramide", "ceramides"],
+      "general_purpose": "Ingredients used in some moisturizing products; product effects depend on the full formula.",
+      "suitable_skin_types": [],
+      "suitability_note": "No skin-type-specific suitability is asserted in this guide.",
+      "irritation_concerns": ["Reactions may depend on the full product formula."],
+      "precautions": ["Patch test a new product and follow its label."],
+      "compatibility_notes": ["Check the complete product label; this app does not assess ingredient combinations."],
+      "recommendation_eligible": false,
+      "sources": ["cc-skin-ingredients"]
+    },
+    {
+      "id": "azelaic_acid",
+      "name": "Azelaic acid",
+      "aliases": ["azelaic acid"],
+      "general_purpose": "A topical ingredient described in AAD acne treatment information; products and availability vary.",
+      "suitable_skin_types": [],
+      "suitability_note": "The app does not select a strength or determine suitability.",
+      "irritation_concerns": ["Topical acne products can irritate some people."],
+      "precautions": [
+        "Follow the product label and seek professional advice if unsure.",
+        "Do not use a prescription product unless it was prescribed to you."
+      ],
+      "compatibility_notes": ["This app does not assess active-ingredient combinations; ask a qualified professional if combining active products."],
+      "recommendation_eligible": false,
+      "sources": ["aad-acne-treatment"]
+    },
+    {
+      "id": "retinoids",
+      "name": "Retinoids",
+      "aliases": ["retinoid", "retinoids", "adapalene", "tretinoin", "tazarotene", "trifarotene"],
+      "general_purpose": "Some topical retinoids are used in acne care; some are prescription-only and the app does not recommend retinoid products.",
+      "suitable_skin_types": [],
+      "suitability_note": "Requires product-specific guidance; suitability is not inferred by this app.",
+      "irritation_concerns": ["Retinoids may irritate skin and require sun protection."],
+      "precautions": [
+        "Do not use a prescription product unless it was prescribed to you.",
+        "Follow clinician and product instructions and use sun protection."
+      ],
+      "compatibility_notes": ["This app does not assess active-ingredient combinations; follow clinician instructions."],
+      "recommendation_eligible": false,
+      "sources": ["aad-acne-treatment", "cc-skin-ingredients"]
+    },
+    {
+      "id": "retinol",
+      "name": "Retinol",
+      "aliases": ["retinol", "retinoid"],
+      "general_purpose": "An over-the-counter vitamin A derivative used in some skincare products; product effects and tolerability vary.",
+      "suitable_skin_types": [],
+      "suitability_note": "No skin-type-specific suitability is asserted in this guide.",
+      "irritation_concerns": ["Retinol may irritate skin; individual tolerance and product formulation vary."],
+      "precautions": ["Introduce cautiously, follow the product label, and use sun protection."],
+      "compatibility_notes": ["Avoid adding multiple active products at once; combination tolerance depends on the full product and routine."],
+      "recommendation_eligible": false,
+      "sources": ["cc-skin-ingredients", "cc-glycolic-acid"]
+    },
+    {
+      "id": "vitamin_c",
+      "name": "Vitamin C",
+      "aliases": ["vitamin c", "l-ascorbic acid", "ascorbic acid"],
+      "general_purpose": "An antioxidant ingredient used in topical products; effects and tolerability depend on the form and complete product formula.",
+      "suitable_skin_types": [],
+      "suitability_note": "No skin-type-specific suitability is asserted in this guide.",
+      "irritation_concerns": ["Some users may experience dryness, itching, redness, stinging, or irritation, particularly with sensitive skin or higher concentrations."],
+      "precautions": ["Introduce one new product at a time and patch test; follow the product label."],
+      "compatibility_notes": ["Combination tolerability depends on the product formulation and routine; names alone cannot determine safety."],
+      "recommendation_eligible": false,
+      "sources": ["cc-vitamin-c", "cc-skin-ingredients"]
+    },
+    {
+      "id": "glycolic_acid",
+      "name": "Glycolic acid",
+      "aliases": ["glycolic acid"],
+      "general_purpose": "An alpha-hydroxy acid used as a surface exfoliant in some skincare products.",
+      "suitable_skin_types": [],
+      "suitability_note": "Caution is warranted for sensitive or dry skin; this app does not determine individual suitability.",
+      "irritation_concerns": ["May cause irritation, dryness, or increased sun sensitivity, especially when overused or combined with other active products."],
+      "precautions": ["Start gradually, patch test, follow the product label, and use broad-spectrum sun protection."],
+      "compatibility_notes": ["Cleveland Clinic advises limiting other exfoliants, retinol, and vitamin C when first introducing glycolic acid; this is a tolerability precaution, not proof of chemical incompatibility."],
+      "recommendation_eligible": false,
+      "sources": ["cc-glycolic-acid", "cc-facial-acids"]
+    },
+    {
+      "id": "lactic_acid",
+      "name": "Lactic acid",
+      "aliases": ["lactic acid", "lactate"],
+      "general_purpose": "An alpha-hydroxy acid used as an exfoliant in some skincare products.",
+      "suitable_skin_types": [],
+      "suitability_note": "No skin-type-specific suitability is asserted in this guide.",
+      "irritation_concerns": ["As an exfoliating acid, overuse may contribute to irritation and sun sensitivity."],
+      "precautions": ["Introduce gradually, patch test, follow the product label, and use sun protection."],
+      "compatibility_notes": ["Avoid over-exfoliation; effects of combining products depend on their formulation and use."],
+      "recommendation_eligible": false,
+      "sources": ["cc-facial-acids"]
+    }
+  ],
+  "compatibility_rules": [
+    {
+      "ingredient_ids": ["glycolic_acid", "lactic_acid"],
+      "category": "careful_introduction",
+      "title": "Avoid stacking exfoliating acids when starting out",
+      "explanation": "Both ingredients are exfoliating acids. Cleveland Clinic advises avoiding other exfoliants when first starting glycolic acid and cautions against over-exfoliation. This is a potential irritation concern, not a finding that the pair is always incompatible.",
+      "sources": ["cc-glycolic-acid", "cc-facial-acids"]
+    },
+    {
+      "ingredient_ids": ["glycolic_acid", "salicylic_acid"],
+      "category": "careful_introduction",
+      "title": "Avoid stacking exfoliating acids when starting out",
+      "explanation": "Both ingredients are exfoliating acids. Cleveland Clinic advises avoiding other exfoliants, including salicylic acid, when first starting glycolic acid. This is a potential irritation concern, not a finding that the pair is always incompatible.",
+      "sources": ["cc-glycolic-acid", "cc-facial-acids"]
+    },
+    {
+      "ingredient_ids": ["glycolic_acid", "retinol"],
+      "category": "careful_introduction",
+      "title": "Introduce separately and cautiously",
+      "explanation": "Cleveland Clinic advises avoiding retinol when first starting glycolic acid because using multiple active products may cause irritation, dryness, or sensitivity. This is a cautious-introduction note, not a universal incompatibility claim.",
+      "sources": ["cc-glycolic-acid"]
+    },
+    {
+      "ingredient_ids": ["glycolic_acid", "vitamin_c"],
+      "category": "careful_introduction",
+      "title": "Introduce separately and cautiously",
+      "explanation": "Cleveland Clinic advises avoiding vitamin C serums when first starting glycolic acid because multiple active products may increase irritation. This is a cautious-introduction note, not a universal incompatibility claim.",
+      "sources": ["cc-glycolic-acid"]
+    },
+    {
+      "ingredient_ids": ["benzoyl_peroxide", "retinoids"],
+      "category": "formulation_dependent",
+      "title": "Follow product-specific directions",
+      "explanation": "Some acne medicines combine benzoyl peroxide with a retinoid, while irritation and product directions vary. This does not establish that arbitrary products containing these ingredients can be layered safely.",
+      "sources": ["aad-acne-treatment"]
+    }
+  ],
+  "compatibility_assessment_notice": "Ingredient-name checks cannot establish that a product combination is safe or incompatible. Concentration, formulation, schedule, and individual tolerance matter. Pairs without a source-backed rule are reported as evidence-limited.",
+  "routine_guidance": {
+    "cleanser": "Use a gentle, non-abrasive cleanser; avoid scrubbing. The AAD advises gentle washing up to twice daily and after sweating.",
+    "moisturizer": "Choose a moisturizer labeled oil-free or non-comedogenic if acne-prone skin is a concern; apply after washing when skin feels dry.",
+    "sun_protection": "When outdoors, use broad-spectrum, water-resistant sunscreen with SPF 30 or higher and consider shade and protective clothing.",
+    "patch_testing": "Patch test a new product and follow its package directions. Stop using it if a concerning reaction occurs and seek professional advice."
+  },
+  "disclaimer": "General skincare information only; not a diagnosis or treatment plan. AI acne detection count is not clinical severity. Consult a qualified healthcare professional for persistent, painful, scarring, or concerning skin problems."
+}
