@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "compiled_on": "2026-12-07",
   "sources": [
     {
@@ -51,6 +51,16 @@
       "id": "cc-facial-acids",
       "title": "Facial Acids: Know What You Need in Your Skin Care Routine",
       "url": "https://health.clevelandclinic.org/guide-to-facial-acids"
+    },
+    {
+      "id": "cerave-salicylic-acid",
+      "title": "Salicylic Acid: Benefits and How to Use",
+      "url": "https://www.cerave.com.au/skin-care-ingredients/salicylic-acid"
+    },
+    {
+      "id": "study-sa-la-combination",
+      "title": "Novel retinoid ester in combination with salicylic acid for the treatment of acne",
+      "url": "https://onlinelibrary.wiley.com/doi/abs/10.1111/jocd.12190"
     }
   ],
   "ingredients": [
@@ -245,6 +255,13 @@
       "title": "Follow product-specific directions",
       "explanation": "Some acne medicines combine benzoyl peroxide with a retinoid, while irritation and product directions vary. This does not establish that arbitrary products containing these ingredients can be layered safely.",
       "sources": ["aad-acne-treatment"]
+    },
+    {
+      "ingredient_ids": ["lactic_acid", "salicylic_acid"],
+      "category": "formulation_dependent",
+      "title": "Use product-specific directions for this acid combination",
+      "explanation": "Some purpose-formulated products combine salicylic acid (a BHA) with lactic acid (an AHA), and a small study evaluated one specific multi-product regimen containing both. That does not establish that arbitrary separate products should be layered or are suitable for everyone. Strength, formulation, directions, and individual tolerance matter; introduce products cautiously and follow their labels.",
+      "sources": ["cerave-salicylic-acid", "study-sa-la-combination"]
     }
   ],
   "compatibility_assessment_notice": "Ingredient-name checks cannot establish that a product combination is safe or incompatible. Concentration, formulation, schedule, and individual tolerance matter. Pairs without a source-backed rule are reported as evidence-limited.",

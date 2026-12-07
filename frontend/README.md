@@ -1,0 +1,17 @@
+# SkinSense AI frontend
+
+A dependency-free browser interface for the FastAPI backend. The public landing page links into sign-up and sign-in. The authenticated dashboard includes skin analysis, saved history, routine guidance, India-focused product discovery, ingredient search and compatibility, educational resources, progress summaries, and profile preferences.
+
+## Run locally
+
+Start the backend as described in `backend/README.md`, then serve this folder from an allowed local CORS origin. From the repository root, for example:
+
+```powershell
+py -m http.server 5173 --directory frontend
+```
+
+Open <http://localhost:5173>. The API address defaults to `http://127.0.0.1:8000` and can be changed in the header. The access token is stored in this browser's local storage; logging out removes it.
+
+The backend must have a working MongoDB connection for account, profile, history, and recommendation features. Image analysis also requires a usable model checkpoint configured through `MODEL_CHECKPOINT_PATH` or the backend default path.
+
+The interface displays model detections and backend-provided guidance as general information. It does not present detection counts as clinical severity or evidence of improvement.

@@ -45,7 +45,7 @@ def test_compatibility_check_reports_source_backed_cautious_introduction(client)
 
     assert response.status_code == 200
     result = response.json()
-    assert result["knowledge_base_version"] == "1.1.0"
+    assert result["knowledge_base_version"] == "1.2.0"
     assert result["overall_assessment"] == "use_caution"
     assert result["pair_assessments"][0]["category"] == "careful_introduction"
     assert result["pair_assessments"][0]["source_urls"]
