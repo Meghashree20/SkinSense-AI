@@ -87,7 +87,9 @@ async function apiRequest(path, options = {}, responseType = "json") {
   }
   if (!response.ok) {
     if (response.status === 401 && state.token) expireSession();
-    throw new Error(apiErrorMessage(response.status));
+    const error = new Error(apiErrorMessage(response.status));
+    error.status = response.status;
+    throw error;
   }
   if (response.status === 204) return null;
   if (responseType === "blob") return response.blob();
@@ -457,7 +459,7 @@ async function loadCare(analysisId = state.selectedAnalysisId) {
     let recommendation;
     try { recommendation = await api(`/api/recommendations/${encodeURIComponent(analysisId)}`); }
     catch (error) {
-      if (!/not found/i.test(error.message)) throw error;
+      if (error.status !== 404) throw error;
       recommendation = await api(`/api/recommendations/${encodeURIComponent(analysisId)}`, { method: "POST" });
     }
     target.innerHTML = recommendationMarkup(recommendation);
