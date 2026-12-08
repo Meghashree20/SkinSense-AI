@@ -27,6 +27,12 @@ def test_settings_follow_environment(monkeypatch):
     assert settings.log_level == "DEBUG"
 
 
+def test_default_cors_origins_include_static_frontend():
+    settings = Settings(_env_file=None, jwt_secret_key="test-only-secret-key-for-unit-tests-32-bytes")
+
+    assert "http://localhost:5500" in settings.cors_origin_list
+
+
 def test_settings_read_env_file(monkeypatch):
     env_file = Path(__file__).parent / "_sample.env"
     env_file.write_text(

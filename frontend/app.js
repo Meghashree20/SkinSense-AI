@@ -11,6 +11,10 @@ const state = {
   selectedAnalysisId: "",
   previewUrl: "",
   landingTab: "analysis",
+  authNotice: "",
+  unreadCount: 0,
+  notificationsPage: 1,
+  viewedAnalysisId: "",
 };
 
 const app = document.querySelector("#app");
@@ -25,12 +29,13 @@ const pageInfo = {
   care: ["My routine", "General skincare information based on a saved analysis and profile."],
   ingredients: ["Products and ingredients", "Browse product details, ingredient information, and compatibility."],
   progress: ["Your progress", "A view of saved model observations over time."],
+  notifications: ["Notifications", "Updates about your saved analyses and recommendations."],
   profile: ["Your profile", "Your skin preferences help personalize general guidance."],
   community: ["Skin learning hub", "Evidence-informed skin care reading and gentle habit reminders."],
 };
 const primaryNavigation = [
   ["dashboard", "Dashboard"], ["analyze", "Skin Analysis"], ["care", "My Routine"],
-  ["ingredients", "Products"], ["community", "Community"],
+  ["ingredients", "Products"], ["community", "Community"], ["notifications", "Notifications"],
 ];
 
 function escapeHtml(value = "") {
@@ -45,7 +50,32 @@ function setStatus(id, message, kind = "") {
   }
 }
 
-async function api(path, options = {}) {
+function apiErrorMessage(status) {
+  const messages = {
+    400: "The request or selected image could not be accepted.",
+    401: "Your session has expired or the supplied credentials are invalid. Please sign in again.",
+    403: "You do not have permission to perform this action.",
+    404: "The requested item could not be found.",
+    409: "This account conflicts with an existing account.",
+    413: "The selected image exceeds the upload size limit.",
+    415: "Choose a supported JPEG, PNG, or WebP image.",
+    422: "Some submitted information is invalid. Review it and try again.",
+    502: "The analysis service could not process this request. Please try again later.",
+    503: "The service is temporarily unavailable. Please try again later.",
+  };
+  if (status >= 500) return messages[status] || "The server could not complete this request.";
+  return messages[status] || `Request failed (${status}).`;
+}
+
+function expireSession() {
+  clearSession();
+  state.authMode = "login";
+  state.page = "auth";
+  state.authNotice = "Your session has expired. Please sign in again.";
+  renderAuth();
+}
+
+async function apiRequest(path, options = {}, responseType = "json") {
   const headers = new Headers(options.headers || {});
   if (state.token) headers.set("Authorization", `Bearer ${state.token}`);
   if (options.body && !(options.body instanceof FormData)) headers.set("Content-Type", "application/json");
@@ -53,34 +83,29 @@ async function api(path, options = {}) {
   try {
     response = await fetch(`${state.apiBase.replace(/\/$/, "")}${path}`, { ...options, headers });
   } catch {
-    throw new Error(`Can't reach the API at ${state.apiBase}. Check that the backend is running and the address is correct.`);
+    throw new Error("Can't reach the API. Check that the backend is running and the API address is correct.");
   }
-  let payload = {};
-  try { payload = await response.json(); } catch { /* Empty responses are handled below. */ }
   if (!response.ok) {
-    if (response.status === 401 && state.token) clearSession();
-    throw new Error(payload.message || payload.detail || `Request failed (${response.status}).`);
+    if (response.status === 401 && state.token) expireSession();
+    throw new Error(apiErrorMessage(response.status));
   }
-  return payload;
+  if (response.status === 204) return null;
+  if (responseType === "blob") return response.blob();
+  try {
+    return await response.json();
+  } catch {
+    throw new Error("The API returned an invalid response.");
+  }
 }
 
-async function apiBlob(path) {
-  const headers = new Headers();
-  if (state.token) headers.set("Authorization", `Bearer ${state.token}`);
-  let response;
-  try { response = await fetch(`${state.apiBase.replace(/\/$/, "")}${path}`, { headers }); }
-  catch { throw new Error(`Can't reach the API at ${state.apiBase}.`); }
-  if (!response.ok) {
-    let payload = {};
-    try { payload = await response.json(); } catch { /* The endpoint may return a plain response. */ }
-    throw new Error(payload.message || payload.detail || `Request failed (${response.status}).`);
-  }
-  return response.blob();
-}
+async function api(path, options = {}) { return apiRequest(path, options); }
+
+async function apiBlob(path) { return apiRequest(path, {}, "blob"); }
 
 function clearSession() {
   state.token = "";
   state.profile = null;
+  state.authNotice = "";
   localStorage.removeItem(STORAGE_TOKEN);
   state.page = "landing";
 }
@@ -91,7 +116,7 @@ function shell(content) {
     <div class="shell">
       <header class="topbar">
         <div class="brand"><span class="brand-mark">✳</span> SkinSense <span style="font-weight:500;color:#718078">AI</span></div>
-        ${state.token && state.page !== "onboarding" ? `<nav class="top-nav" aria-label="Main navigation">${primaryNavigation.map(([key, label]) => `<button class="top-nav-button ${state.page === key ? "active" : ""}" data-page="${key}">${escapeHtml(label)}</button>`).join("")}</nav>` : ""}
+        ${state.token && state.page !== "onboarding" ? `<nav class="top-nav" aria-label="Main navigation">${primaryNavigation.map(([key, label]) => `<button class="top-nav-button ${state.page === key ? "active" : ""}" data-page="${key}">${escapeHtml(label)}${key === "notifications" ? `<span id="notificationsBadge" class="pill" ${state.unreadCount ? "" : "hidden"}>${state.unreadCount > 99 ? "99+" : state.unreadCount}</span>` : ""}</button>`).join("")}</nav>` : ""}
         <div class="top-actions">
           ${state.profile && state.page !== "onboarding" ? `<button class="avatar-button" data-page="profile" aria-label="Open profile">${escapeHtml((state.profile.name || "S").trim().slice(0, 1).toUpperCase())}</button>` : ""}
           <details class="api-settings"><summary>API</summary><input id="apiBase" aria-label="Backend API address" value="${escapeHtml(state.apiBase)}" /></details>
@@ -148,13 +173,14 @@ function renderAuth() {
         <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" required /></div>
         <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="${registering ? "new-password" : "current-password"}" minlength="6" required /></div>
         <button class="button" type="submit" style="width:100%">${registering ? "Create account" : "Sign in"}</button>
-        <p id="authStatus" class="inline-status" role="status"></p>
+        <p id="authStatus" class="inline-status ${state.authNotice ? "error" : ""}" role="status">${escapeHtml(state.authNotice)}</p>
       </form>
       <p class="auth-switch">${registering ? "Already have an account?" : "New to SkinSense?"} <button id="switchAuth">${registering ? "Sign in" : "Create an account"}</button></p>
     </section>`);
-  document.querySelector("#switchAuth").addEventListener("click", () => { state.authMode = registering ? "login" : "register"; render(); });
+  document.querySelector("#switchAuth").addEventListener("click", () => { state.authMode = registering ? "login" : "register"; state.authNotice = ""; render(); });
   document.querySelector("#authForm").addEventListener("submit", async (event) => {
     event.preventDefault();
+    state.authNotice = "";
     const form = new FormData(event.currentTarget);
     const values = Object.fromEntries(form.entries());
     const button = event.currentTarget.querySelector("button[type=submit]");
@@ -166,10 +192,12 @@ function renderAuth() {
       state.token = token.access_token;
       localStorage.setItem(STORAGE_TOKEN, state.token);
       state.profile = await api("/users/me");
+      state.authNotice = "";
       state.page = registering || !state.profile.skin_type ? "onboarding" : "dashboard";
       render();
     } catch (error) {
       button.disabled = false;
+      state.authNotice = error.message;
       setStatus("authStatus", error.message, "error");
     }
   });
@@ -362,14 +390,62 @@ function resultMarkup(result) {
 }
 
 async function renderHistory() {
-  shell(`<section class="card"><h3>Your saved analyses</h3><p class="card-intro">Only analyses associated with your account appear here.</p><div id="historyContent" class="loading">Loading history…</div></section>`);
+  shell(`<section class="card"><h3>Your saved analyses</h3><p class="card-intro">Only analyses associated with your account appear here.</p><div id="historyContent" class="loading">Loading history…</div></section><section id="analysisDetail" class="card" hidden></section>`);
   try {
     const data = await api("/api/analysis/history?page=1&limit=50");
     const target = document.querySelector("#historyContent");
+    if (!target) return;
     if (!data.items?.length) { target.innerHTML = `<div class="empty">No saved analyses yet. Start with a photo from the Analyze page.</div>`; return; }
-    target.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Date</th><th>Detections</th><th>Confidence</th><th>Model</th><th></th></tr></thead><tbody>${data.items.map((item) => `<tr><td>${new Date(item.timestamp).toLocaleDateString()}</td><td>${item.detection_count}</td><td>${Math.round((item.model?.confidence_threshold ?? .25) * 100)}%</td><td>${escapeHtml(item.model?.name || "YOLO")}</td><td><button class="button secondary history-care" data-id="${escapeHtml(item.analysis_id)}">Care guidance</button></td></tr>`).join("")}</tbody></table></div><p class="notice">These are model outputs, not clinical severity scores or proof of skin changes.</p>`;
+    target.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Date</th><th>Detections</th><th>Confidence threshold</th><th>Model</th><th></th></tr></thead><tbody>${data.items.map((item) => `<tr><td>${new Date(item.timestamp).toLocaleDateString()}</td><td>${item.detection_count}</td><td>${Math.round((item.model?.confidence_threshold ?? .25) * 100)}%</td><td>${escapeHtml(item.model?.name || "YOLO")}</td><td><div class="button-row"><button class="button secondary history-detail" data-id="${escapeHtml(item.analysis_id)}">Details</button><button class="button secondary history-care" data-id="${escapeHtml(item.analysis_id)}">Care guidance</button></div></td></tr>`).join("")}</tbody></table></div><p class="notice">These are model outputs, not clinical severity scores or proof of skin changes.</p>`;
+    document.querySelectorAll(".history-detail").forEach((button) => button.addEventListener("click", () => loadAnalysisDetail(button.dataset.id)));
     document.querySelectorAll(".history-care").forEach((button) => button.addEventListener("click", () => { state.selectedAnalysisId = button.dataset.id; state.page = "care"; render(); }));
-  } catch (error) { document.querySelector("#historyContent").innerHTML = `<div class="notice error">${escapeHtml(error.message)}</div>`; }
+  } catch (error) {
+    const target = document.querySelector("#historyContent");
+    if (target) target.innerHTML = `<div class="notice error">${escapeHtml(error.message)}</div>`;
+  }
+}
+
+function analysisDetailMarkup(result) {
+  const detections = Array.isArray(result.detections) ? result.detections : [];
+  const model = result.model || {};
+  const detectionMarkup = detections.length
+    ? `<ul class="list">${detections.map((detection, index) => {
+      const box = detection.bounding_box || {};
+      const coordinates = ["x1", "y1", "x2", "y2"].every((key) => Number.isFinite(box[key]))
+        ? `x1 ${Math.round(box.x1)}, y1 ${Math.round(box.y1)}, x2 ${Math.round(box.x2)}, y2 ${Math.round(box.y2)}`
+        : "Bounding box not available";
+      const confidence = Number.isFinite(detection.confidence)
+        ? `${Math.round(detection.confidence * 100)}%`
+        : "Not provided";
+      return `<li><strong>Detection ${index + 1} · ${escapeHtml(detection.class || "acne")} · ${confidence} confidence</strong><p>${escapeHtml(coordinates)}</p></li>`;
+    }).join("")}</ul>`
+    : `<p class="notice">No acne detections were returned for this analysis.</p>`;
+  return `<div class="section-title"><div><div class="eyebrow">Saved analysis details</div><h3>${escapeHtml(result.condition || "Acne analysis")}</h3></div><button id="closeAnalysisDetail" class="button secondary">Close</button></div>
+    <div class="grid-3"><div class="metric"><span>Detection count</span><strong>${Number.isFinite(result.detection_count) ? result.detection_count : "—"}</strong></div><div class="metric"><span>Model</span><strong style="font-size:16px">${escapeHtml(model.name || "Not provided")}</strong></div><div class="metric"><span>Confidence threshold</span><strong style="font-size:16px">${Number.isFinite(model.confidence_threshold) ? `${Math.round(model.confidence_threshold * 100)}%` : "Not provided"}</strong></div></div>
+    <p class="profile-chip">Saved ${escapeHtml(result.timestamp ? new Date(result.timestamp).toLocaleString() : "time not provided")}</p>
+    <div class="section-title"><h3>Detections</h3></div>${detectionMarkup}
+    <p class="notice">Acne detections are model observations, not a medical diagnosis or clinical severity measure.</p>`;
+}
+
+async function loadAnalysisDetail(analysisId) {
+  const target = document.querySelector("#analysisDetail");
+  if (!target) return;
+  state.viewedAnalysisId = analysisId;
+  target.hidden = false;
+  target.innerHTML = `<div class="loading">Loading analysis details…</div>`;
+  try {
+    const result = await api(`/api/analysis/${encodeURIComponent(analysisId)}`);
+    if (state.viewedAnalysisId !== analysisId) return;
+    target.innerHTML = analysisDetailMarkup(result);
+    document.querySelector("#closeAnalysisDetail")?.addEventListener("click", () => {
+      target.hidden = true;
+      state.viewedAnalysisId = "";
+    });
+  } catch (error) {
+    if (state.viewedAnalysisId === analysisId && document.querySelector("#analysisDetail")) {
+      target.innerHTML = `<div class="notice error">${escapeHtml(error.message)}</div>`;
+    }
+  }
 }
 
 async function loadCare(analysisId = state.selectedAnalysisId) {
@@ -539,14 +615,158 @@ function renderCommunity() {
   renderCommunityCards();
 }
 
-async function renderProgress() {
-  shell(`<section id="progressSummary" class="grid-3"><div class="card loading">Loading progress…</div></section><section class="card"><h3>Observation history</h3><div id="progressHistory" class="loading">Loading saved observations…</div></section>`);
+function updateNotificationBadge() {
+  const badge = document.querySelector("#notificationsBadge");
+  if (!badge) return;
+  badge.textContent = state.unreadCount > 99 ? "99+" : String(state.unreadCount);
+  badge.hidden = state.unreadCount === 0;
+}
+
+async function renderNotifications() {
+  shell(`<section class="card">
+    <div class="panel-heading"><div><span class="eyebrow">Account updates</span><h2>Notifications</h2><p id="notificationUnreadCount">Loading unread count…</p></div><button id="markAllNotificationsRead" class="button secondary">Mark all as read</button></div>
+    <p id="notificationStatus" class="inline-status" role="status"></p>
+    <div id="notificationsContent" class="loading">Loading notifications…</div>
+  </section>`);
+  await loadNotifications(state.notificationsPage);
+}
+
+async function loadNotifications(page = state.notificationsPage) {
+  const target = document.querySelector("#notificationsContent");
+  if (!target) return false;
+  state.notificationsPage = Math.max(1, page);
+  target.innerHTML = `<div class="loading">Loading notifications…</div>`;
+  setStatus("notificationStatus", "");
   try {
-    const [summary, history] = await Promise.all([api("/api/progress/summary"), api("/api/progress/history?page=1&limit=50")]);
+    const [data, unread] = await Promise.all([
+      api(`/api/notifications?page=${state.notificationsPage}&limit=20`),
+      api("/api/notifications/unread-count"),
+    ]);
+    if (!document.querySelector("#notificationsContent")) return false;
+    const lastPage = Math.max(1, data.total_pages);
+    if (state.notificationsPage > lastPage) {
+      return loadNotifications(lastPage);
+    }
+    state.notificationsPage = data.page;
+    state.unreadCount = unread.unread_count;
+    updateNotificationBadge();
+    const unreadCount = document.querySelector("#notificationUnreadCount");
+    if (unreadCount) unreadCount.textContent = `${state.unreadCount} unread`;
+    const items = data.items || [];
+    target.innerHTML = items.length
+      ? `<ul class="list">${items.map((item) => `<li>
+          <div class="section-title"><strong>${escapeHtml(item.title)}</strong><span class="pill">${escapeHtml(item.notification_type.replaceAll("_", " "))}</span></div>
+          <p>${escapeHtml(item.message)}</p>
+          <p class="muted-copy">${escapeHtml(new Date(item.created_at).toLocaleString())}${item.related_analysis_id ? ` · Analysis ${escapeHtml(item.related_analysis_id)}` : ""}</p>
+          <div class="button-row" style="margin-top:10px">
+            ${item.is_read ? `<span class="profile-chip">Read</span>` : `<button class="button secondary notification-action" data-action="read" data-id="${escapeHtml(item.notification_id)}">Mark as read</button>`}
+            <button class="button danger notification-action" data-action="delete" data-id="${escapeHtml(item.notification_id)}">Delete</button>
+          </div>
+        </li>`).join("")}</ul>
+        <div class="button-row" style="margin-top:14px"><button id="previousNotifications" class="button secondary" ${data.page <= 1 ? "disabled" : ""}>Previous</button><span class="profile-chip">Page ${data.page} of ${lastPage}</span><button id="nextNotifications" class="button secondary" ${data.page >= lastPage ? "disabled" : ""}>Next</button></div>`
+      : `<div class="empty">You have no notifications.</div>`;
+    document.querySelector("#markAllNotificationsRead")?.addEventListener("click", () => updateNotification("all"));
+    document.querySelectorAll(".notification-action").forEach((button) => button.addEventListener("click", () => updateNotification(button.dataset.action, button.dataset.id)));
+    document.querySelector("#previousNotifications")?.addEventListener("click", () => loadNotifications(state.notificationsPage - 1));
+    document.querySelector("#nextNotifications")?.addEventListener("click", () => loadNotifications(state.notificationsPage + 1));
+    return true;
+  } catch (error) {
+    const currentTarget = document.querySelector("#notificationsContent");
+    if (currentTarget) currentTarget.innerHTML = `<div class="notice error">${escapeHtml(error.message)}</div>`;
+    setStatus("notificationStatus", error.message, "error");
+    return false;
+  }
+}
+
+async function updateNotification(action, notificationId = "") {
+  const requests = {
+    all: ["/api/notifications/read-all", "PATCH"],
+    read: [`/api/notifications/${encodeURIComponent(notificationId)}/read`, "PATCH"],
+    delete: [`/api/notifications/${encodeURIComponent(notificationId)}`, "DELETE"],
+  };
+  const request = requests[action];
+  if (!request) return;
+  try {
+    await api(request[0], { method: request[1] });
+    if (await loadNotifications(state.notificationsPage)) {
+      setStatus("notificationStatus", action === "delete" ? "Notification deleted." : "Notification status updated.");
+    }
+  } catch (error) {
+    setStatus("notificationStatus", error.message, "error");
+  }
+}
+
+function analysisComparisonMarkup(result) {
+  const earlier = result.earlier_analysis;
+  const later = result.later_analysis;
+  const change = result.detection_count_change;
+  const changeText = change == null ? "Not available" : `${change > 0 ? "+" : ""}${change}`;
+  const confidenceChange = result.average_confidence_change;
+  const confidenceText = confidenceChange == null
+    ? "Not available"
+    : `${confidenceChange > 0 ? "+" : ""}${(confidenceChange * 100).toFixed(1)} percentage points`;
+  const analysisSummary = (label, item) => `<div class="metric"><span>${label}</span><strong>${item.detection_count ?? "—"}</strong><small>${escapeHtml(new Date(item.timestamp).toLocaleString())}</small></div>`;
+  return `<div class="section-title"><div><div class="eyebrow">Saved model observations</div><h3>Analysis comparison</h3></div><span class="pill">${escapeHtml(result.model_comparison_status.replaceAll("_", " "))}</span></div>
+    <div class="grid-2">${analysisSummary("Earlier · detections", earlier)}${analysisSummary("Later · detections", later)}</div>
+    <ul class="list" style="margin-top:12px">
+      <li><strong>Time between analyses</strong><p>${Number(result.time_interval_days).toFixed(1)} days</p></li>
+      <li><strong>Detection-count change</strong><p>${escapeHtml(changeText)}</p></li>
+      <li><strong>Average-confidence change</strong><p>${escapeHtml(confidenceText)}</p></li>
+      <li><strong>Comparison available</strong><p>${result.comparison_available ? "Yes" : "No"}</p></li>
+    </ul>
+    ${(result.notes || []).length ? `<ul class="list" style="margin-top:12px">${result.notes.map((note) => `<li><p>${escapeHtml(note)}</p></li>`).join("")}</ul>` : ""}
+    <p class="notice">${escapeHtml(result.limitation_notice)}</p>`;
+}
+
+async function renderProgress() {
+  shell(`<section id="progressSummary" class="grid-3"><div class="card loading">Loading progress…</div></section>
+    <section class="card"><div class="panel-heading"><div><h3>Detection-count chart</h3><p>Saved acne-model observations over time.</p></div></div><div id="progressChart" class="chart-loading">Loading chart data…</div></section>
+    <section class="card"><h3>Observation history</h3><div id="progressHistory" class="loading">Loading saved observations…</div></section>
+    <section class="card"><h3>Compare saved analyses</h3><p class="card-intro">Compare two model observations. Detection counts are not clinical severity scores or proof of improvement.</p><form id="analysisCompareForm"><div class="grid-2"><div class="field"><label for="compareAnalysis1">Analysis one</label><select id="compareAnalysis1" required></select></div><div class="field"><label for="compareAnalysis2">Analysis two</label><select id="compareAnalysis2" required></select></div></div><button id="compareAnalyses" class="button" type="submit">Compare analyses</button><p id="comparisonStatus" class="inline-status" role="status"></p></form><div id="comparisonResult"></div></section>`);
+  try {
+    const [summary, history, chart] = await Promise.all([
+      api("/api/progress/summary"),
+      api("/api/progress/history?page=1&limit=50"),
+      api("/api/progress/chart-data?page=1&limit=100"),
+    ]);
     document.querySelector("#progressSummary").innerHTML = `<div class="metric"><span>Saved analyses</span><strong>${summary.total_analyses}</strong></div><div class="metric"><span>Latest detections</span><strong>${summary.latest_detection_count ?? "—"}</strong></div><div class="metric"><span>Change from prior</span><strong>${summary.detection_count_change == null ? "—" : `${summary.detection_count_change > 0 ? "+" : ""}${summary.detection_count_change}`}</strong></div>`;
+    document.querySelector("#progressChart").innerHTML = dashboardChartMarkup(chart.items);
     document.querySelector("#progressHistory").innerHTML = history.items?.length ? `<div class="table-wrap"><table><thead><tr><th>Date</th><th>Detections</th><th>Average confidence</th></tr></thead><tbody>${history.items.map((item) => `<tr><td>${new Date(item.timestamp).toLocaleDateString()}</td><td>${item.detection_count ?? "—"}</td><td>${item.average_confidence == null ? "—" : `${Math.round(item.average_confidence * 100)}%`}</td></tr>`).join("")}</tbody></table></div><p class="notice">${escapeHtml(history.limitation_notice)}</p>` : `<div class="empty">Save a few analyses to see your history here.</div>`;
     document.querySelector("#progressSummary").insertAdjacentHTML("afterend", `<p class="notice">${escapeHtml(summary.limitation_notice)} ${summary.notes?.map(escapeHtml).join(" ") || ""}</p>`);
-  } catch (error) { document.querySelector("#progressSummary").innerHTML = `<div class="notice error">${escapeHtml(error.message)}</div>`; }
+    const analyses = history.items || [];
+    const options = analyses.map((item) => `<option value="${escapeHtml(item.analysis_id)}">${escapeHtml(new Date(item.timestamp).toLocaleString())} · ${escapeHtml(item.analysis_id.slice(0, 8))}</option>`).join("");
+    document.querySelector("#compareAnalysis1").innerHTML = `<option value="">Choose an analysis</option>${options}`;
+    document.querySelector("#compareAnalysis2").innerHTML = `<option value="">Choose an analysis</option>${options}`;
+    if (analyses.length >= 2) {
+      document.querySelector("#compareAnalysis1").value = analyses[1].analysis_id;
+      document.querySelector("#compareAnalysis2").value = analyses[0].analysis_id;
+    }
+    document.querySelector("#compareAnalyses").disabled = analyses.length < 2;
+    if (analyses.length < 2) setStatus("comparisonStatus", "At least two saved analyses are required.");
+    document.querySelector("#analysisCompareForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const firstId = document.querySelector("#compareAnalysis1").value;
+      const secondId = document.querySelector("#compareAnalysis2").value;
+      if (!firstId || !secondId || firstId === secondId) {
+        setStatus("comparisonStatus", "Choose two different saved analyses.", "error");
+        return;
+      }
+      const button = document.querySelector("#compareAnalyses");
+      button.disabled = true;
+      try {
+        const result = await api(`/api/progress/compare/${encodeURIComponent(firstId)}/${encodeURIComponent(secondId)}`);
+        document.querySelector("#comparisonResult").innerHTML = analysisComparisonMarkup(result);
+        setStatus("comparisonStatus", "");
+      } catch (error) {
+        setStatus("comparisonStatus", error.message, "error");
+      } finally {
+        if (document.querySelector("#compareAnalyses")) document.querySelector("#compareAnalyses").disabled = false;
+      }
+    });
+  } catch (error) {
+    const target = document.querySelector("#progressSummary");
+    if (target) target.innerHTML = `<div class="notice error">${escapeHtml(error.message)}</div>`;
+  }
 }
 
 function renderProfile() {
@@ -573,14 +793,14 @@ function renderProfile() {
 
 function render() {
   if (!state.token) { if (state.page === "auth") renderAuth(); else renderLanding(); return; }
-  const renderers = { onboarding: renderOnboarding, dashboard: renderDashboard, analyze: renderAnalyze, history: renderHistory, care: renderCare, ingredients: renderIngredients, progress: renderProgress, profile: renderProfile, community: renderCommunity };
+  const renderers = { onboarding: renderOnboarding, dashboard: renderDashboard, analyze: renderAnalyze, history: renderHistory, care: renderCare, ingredients: renderIngredients, progress: renderProgress, notifications: renderNotifications, profile: renderProfile, community: renderCommunity };
   (renderers[state.page] || renderAnalyze)();
 }
 
 async function start() {
   if (state.token) {
     try { state.profile = await api("/users/me"); }
-    catch { clearSession(); }
+    catch { state.profile = null; }
   }
   render();
 }

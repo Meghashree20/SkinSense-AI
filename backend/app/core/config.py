@@ -42,7 +42,7 @@ class Settings(BaseSettings):
         description="Maximum dimension in pixels for preprocessed images",
     )
     image_storage_path: Path = Field(default=BACKEND_DIR / "uploads" / "images", description="Directory for storing uploaded images")
-    cors_origins: str = "http://localhost:3000,http://localhost:5173"
+    cors_origins: str = "http://localhost:3000,http://localhost:5173,http://localhost:5500"
     model_checkpoint_path: Path = Field(
         default=BACKEND_DIR.parent
         / "ACNE04"
