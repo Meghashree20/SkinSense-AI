@@ -133,7 +133,7 @@ function shell(content) {
     <div class="shell">
       <header class="topbar">
         <div class="brand"><span class="brand-mark">✳</span> SkinSense <span style="font-weight:500;color:#718078">AI</span></div>
-        ${state.token && state.page !== "onboarding" ? `<nav class="top-nav" aria-label="Main navigation">${primaryNavigation.map(([key, label]) => `<button class="top-nav-button ${state.page === key ? "active" : ""}" data-page="${key}">${escapeHtml(label)}${key === "notifications" ? `<span id="notificationsBadge" class="pill" ${state.unreadCount ? "" : "hidden"}>${state.unreadCount > 99 ? "99+" : state.unreadCount}</span>` : ""}</button>`).join("")}</nav>` : ""}
+        ${state.token && state.page !== "onboarding" ? `<nav class="top-nav" aria-label="Main navigation">${primaryNavigation.map(([key, label]) => `<button type="button" class="top-nav-button ${state.page === key ? "active" : ""}" data-page="${key}" ${state.page === key ? 'aria-current="page"' : ""}>${escapeHtml(label)}${key === "notifications" ? `<span id="notificationsBadge" class="pill" ${state.unreadCount ? "" : "hidden"}>${state.unreadCount > 99 ? "99+" : state.unreadCount}</span>` : ""}</button>`).join("")}</nav>` : ""}
         <div class="top-actions">
           ${state.profile && state.page !== "onboarding" ? `<button class="avatar-button" data-page="profile" aria-label="Open profile">${escapeHtml((state.profile.name || "S").trim().slice(0, 1).toUpperCase())}</button>` : ""}
           <details class="api-settings"><summary>API</summary><input id="apiBase" aria-label="Backend API address" value="${escapeHtml(state.apiBase)}" /></details>
@@ -322,7 +322,12 @@ async function renderDashboard() {
       latestInfo.innerHTML = `<p class="muted-copy">Your saved analyses will appear here.</p>`;
     }
     const recent = document.querySelector("#recentAnalyses");
-    recent.innerHTML = history.items?.length ? history.items.slice(0, 4).map((item) => `<button class="recent-row" data-analysis="${escapeHtml(item.analysis_id)}"><span class="recent-date">${escapeHtml(new Date(item.timestamp).toLocaleDateString("en-IN", { day: "numeric", month: "short" }))}</span><span class="recent-description"><strong>Acne check-in</strong><small>${escapeHtml(item.model?.name || "Acne model")} · ${Math.round((item.model?.confidence_threshold ?? .25) * 100)}% confidence threshold</small></span><span class="recent-count">${item.detection_count} <small>detections</small></span><span class="recent-chevron">›</span></button>`).join("") : `<div class="empty">No saved check-ins yet. Start with a photo when you're ready.</div>`;
+    recent.innerHTML = history.items?.length ? history.items.slice(0, 4).map((item) => {
+      const threshold = Number.isFinite(item.model?.confidence_threshold)
+        ? `${Math.round(item.model.confidence_threshold * 100)}% confidence threshold`
+        : "Confidence threshold not provided";
+      return `<button class="recent-row" data-analysis="${escapeHtml(item.analysis_id)}"><span class="recent-date">${escapeHtml(new Date(item.timestamp).toLocaleDateString("en-IN", { day: "numeric", month: "short" }))}</span><span class="recent-description"><strong>Acne check-in</strong><small>${escapeHtml(item.model?.name || "Acne model")} · ${escapeHtml(threshold)}</small></span><span class="recent-count">${item.detection_count} <small>detections</small></span><span class="recent-chevron">›</span></button>`;
+    }).join("") : `<div class="empty">No saved check-ins yet. Start with a photo when you're ready.</div>`;
     recent.querySelectorAll("[data-analysis]").forEach((button) => button.addEventListener("click", () => { state.selectedAnalysisId = button.dataset.analysis; state.page = "history"; render(); }));
     const profileSnapshot = document.querySelector("#profileSnapshot");
     const details = [
@@ -623,10 +628,10 @@ async function loadAnalysisDetail(analysisId) {
         if (state.viewedAnalysisId !== analysisId || !imageTarget) return;
         state.detailImageUrl = URL.createObjectURL(imageBlob);
         imageTarget.innerHTML = `<img src="${state.detailImageUrl}" alt="Saved image for analysis from ${escapeHtml(new Date(result.timestamp).toLocaleDateString())}" /><span>Private image · visible only in your account</span>`;
-      } catch {
+      } catch (error) {
         const imageTarget = document.querySelector("#analysisImagePreview");
         if (state.viewedAnalysisId === analysisId && imageTarget) {
-          imageTarget.innerHTML = `<div class="empty">The saved image is unavailable. Analysis details are still available.</div>`;
+          imageTarget.innerHTML = `<div class="notice error">${escapeHtml(error.message)} Analysis details are still available.</div>`;
         }
       }
     }

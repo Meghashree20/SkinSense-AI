@@ -17,3 +17,5 @@ The backend must have a working MongoDB connection for account, profile, history
 The interface displays model detections and backend-provided guidance as general information. It does not present detection counts as clinical severity or evidence of improvement.
 
 Analysis details, progress comparisons, and notifications are retrieved from the authenticated backend APIs. The product catalog and educational resource list remain static frontend content because the backend does not expose product or learning-resource endpoints.
+
+The dashboard's analysis totals, progress summary, unread count, recent notifications, and saved routine preview use authenticated API responses. The dashboard only retrieves an existing routine; if none is saved, open My Routine to request guidance. History images load when an analysis detail is opened rather than being fetched for every history item.
