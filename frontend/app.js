@@ -645,7 +645,7 @@ async function loadAnalysisDetail(analysisId) {
 async function loadCare(analysisId = state.selectedAnalysisId) {
   const target = document.querySelector("#careContent");
   if (!target) return;
-  if (!analysisId) { target.innerHTML = `<div class="empty">Choose an analysis from History to request personalized guidance.</div>`; return; }
+  if (!analysisId) { target.innerHTML = `<div class="empty">Save a skin analysis to get routine guidance based on your history.</div>`; return; }
   target.innerHTML = `<div class="loading">Loading guidance…</div>`;
   try {
     let recommendation;
@@ -675,10 +675,27 @@ function recommendationMarkup(data) {
     ${(data.cautions || []).length ? `<div class="notice warning">${data.cautions.map(escapeHtml).join(" ")}</div>` : ""}`;
 }
 
-function renderCare() {
-  shell(`<section class="card"><div class="grid-2"><div class="field" style="margin:0"><label for="analysisId">Saved analysis</label><input id="analysisId" placeholder="Select one from history" value="${escapeHtml(state.selectedAnalysisId)}" /></div><div class="button-row" style="align-self:end"><button id="loadCare" class="button">Load care guidance</button></div></div><div id="careContent" style="margin-top:18px"><div class="empty">Choose an analysis from History, or enter its saved ID.</div></div></section>`);
-  document.querySelector("#loadCare").addEventListener("click", () => { state.selectedAnalysisId = document.querySelector("#analysisId").value.trim(); loadCare(state.selectedAnalysisId); });
-  if (state.selectedAnalysisId) loadCare();
+async function renderCare() {
+  shell(`<section class="card"><div class="panel-heading"><div><span class="eyebrow">My routine</span><h2>Guidance from your latest check-in</h2><p>Your most recent saved analysis is selected automatically.</p></div><button class="text-button" data-page="history">View history ↗</button></div><div id="careSource" class="loading">Finding your latest saved analysis…</div><div id="careContent" style="margin-top:18px"><div class="loading">Loading your routine…</div></div></section>`);
+  const source = document.querySelector("#careSource");
+  try {
+    const history = await api("/api/analysis/history?page=1&limit=1");
+    const latest = history.items?.[0];
+    if (!latest) {
+      source.innerHTML = `<div class="empty">No saved analyses yet. Your routine will use your latest analysis once you complete one.</div>`;
+      document.querySelector("#careContent").innerHTML = `<div class="button-row"><button class="button" data-page="analyze">Start skin analysis</button></div>`;
+      document.querySelectorAll("#careContent [data-page]").forEach((button) => button.addEventListener("click", () => { state.page = button.dataset.page; render(); }));
+      return;
+    }
+    state.selectedAnalysisId = latest.analysis_id;
+    const date = new Date(latest.timestamp).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+    const detections = Number(latest.detection_count) || 0;
+    source.innerHTML = `<div class="routine-source"><span class="routine-source-icon">◷</span><span><strong>Based on your latest saved analysis</strong><small>${escapeHtml(date)} · ${detections} ${detections === 1 ? "detected region" : "detected regions"}</small></span></div>`;
+    await loadCare(latest.analysis_id);
+  } catch (error) {
+    source.innerHTML = `<div class="notice error">${escapeHtml(error.message)}</div>`;
+    document.querySelector("#careContent").innerHTML = "";
+  }
 }
 
 const products = [
