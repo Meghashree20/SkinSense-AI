@@ -10,6 +10,8 @@ const state = {
   selectedFile: null,
   selectedAnalysisId: "",
   previewUrl: "",
+  selectedPreviewUrl: "",
+  detailImageUrl: "",
   landingTab: "analysis",
   authNotice: "",
   unreadCount: 0,
@@ -105,11 +107,24 @@ async function api(path, options = {}) { return apiRequest(path, options); }
 async function apiBlob(path) { return apiRequest(path, {}, "blob"); }
 
 function clearSession() {
+  clearSelectedPreview();
+  clearDetailImage();
   state.token = "";
   state.profile = null;
   state.authNotice = "";
   localStorage.removeItem(STORAGE_TOKEN);
   state.page = "landing";
+}
+
+function clearSelectedPreview() {
+  if (state.selectedPreviewUrl) URL.revokeObjectURL(state.selectedPreviewUrl);
+  state.selectedPreviewUrl = "";
+  state.selectedFile = null;
+}
+
+function clearDetailImage() {
+  if (state.detailImageUrl) URL.revokeObjectURL(state.detailImageUrl);
+  state.detailImageUrl = "";
 }
 
 function shell(content) {
@@ -227,13 +242,51 @@ function dashboardChartMarkup(items) {
   return `<svg class="trend-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Acne detection counts in the latest ${points.length} saved analyses">${grid}<polyline points="${coords}" class="chart-line"/>${dots}${labels}</svg><div class="chart-legend"><span><i></i>Acne detections per saved image</span><small>Latest ${points.length} check-ins</small></div>`;
 }
 
+function dashboardProgressMarkup(summary) {
+  const change = summary.detection_count_change;
+  const changeValue = change == null ? "—" : `${change > 0 ? "+" : ""}${change}`;
+  const status = (summary.model_comparison_status || "unavailable").replaceAll("_", " ");
+  const notes = (summary.notes || []).map((note) => `<li>${escapeHtml(note)}</li>`).join("");
+  return `<div class="panel-heading"><div><span class="eyebrow">Progress summary</span><h2>Check-in comparison</h2></div><span class="pill">${escapeHtml(status)}</span></div>
+    <div class="dashboard-progress-value"><strong>${escapeHtml(changeValue)}</strong><span>Detection-count change between the latest and previous saved analysis</span></div>
+    <p class="notice">${escapeHtml(summary.limitation_notice)}</p>
+    ${notes ? `<ul class="dashboard-notes">${notes}</ul>` : ""}`;
+}
+
+function dashboardNotificationsMarkup(items) {
+  return items.length
+    ? `<ul class="dashboard-notification-list">${items.map((item) => {
+      const date = new Date(item.created_at);
+      const dateText = Number.isNaN(date.valueOf()) ? "Date unavailable" : date.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+      return `<li class="dashboard-notification ${item.is_read ? "" : "is-unread"}"><span class="notification-indicator" aria-hidden="true"></span><div><div class="notification-title-row"><strong>${escapeHtml(item.title)}</strong><time datetime="${escapeHtml(item.created_at)}">${escapeHtml(dateText)}</time></div><p>${escapeHtml(item.message)}</p></div></li>`;
+    }).join("")}</ul>`
+    : `<div class="empty">No notifications yet.</div>`;
+}
+
+function dashboardCareMarkup(recommendation) {
+  const morningSteps = recommendation.morning_routine?.steps || [];
+  const eveningSteps = recommendation.evening_routine?.steps || [];
+  return `<div class="panel-heading"><div><span class="eyebrow">Saved guidance</span><h2>Your latest routine</h2></div><span class="pill">Knowledge base ${escapeHtml(recommendation.knowledge_base_version)}</span></div>
+    <p class="dashboard-care-note">${escapeHtml(recommendation.detection_count_note)}</p>
+    <div class="routine-preview">
+      <div><span>Morning</span><strong>${morningSteps.length} ${morningSteps.length === 1 ? "step" : "steps"}</strong></div>
+      <div><span>Evening</span><strong>${eveningSteps.length} ${eveningSteps.length === 1 ? "step" : "steps"}</strong></div>
+    </div>
+    <button id="dashboardCareAction" class="button secondary">View saved guidance</button>`;
+}
+
 async function renderDashboard() {
-  shell(`<section id="dashboardMetrics" class="dashboard-metrics"><div class="metric-card skeleton"></div><div class="metric-card skeleton"></div><div class="metric-card skeleton"></div></section>
+  shell(`<section id="dashboardMetrics" class="dashboard-metrics" aria-label="Skin journal summary"><div class="metric-card skeleton"></div><div class="metric-card skeleton"></div><div class="metric-card skeleton"></div><div class="metric-card skeleton"></div></section>
     <section class="dashboard-grid">
       <article class="dashboard-panel chart-panel"><div class="panel-heading"><div><span class="eyebrow">Your skin journal</span><h2>Analysis trend</h2><p>Acne detections across your recent saved images</p></div><button class="text-button" data-page="progress">View progress ↗</button></div><div id="dashboardChart" class="chart-loading">Loading your check-ins…</div><p class="notice">Detection counts are model observations and are not a clinical severity score or proof of improvement.</p></article>
       <article class="dashboard-panel checkin-panel"><div class="panel-heading"><div><span class="eyebrow">Latest check-in</span><h2>Skin analysis</h2></div><button class="icon-link" data-page="analyze" aria-label="Start a new analysis">＋</button></div><div id="latestPhoto" class="photo-preview"><div class="photo-empty"><span>✳</span><strong>Your latest photo will appear here</strong><small>Start a skin analysis to save your first check-in.</small></div></div><div id="latestAnalysisInfo" class="latest-analysis-info"></div><div class="button-row"><button class="button" data-page="analyze">New skin analysis</button><button class="button secondary" data-page="history">View history</button></div></article>
     </section>
-    <section class="dashboard-lower"><article class="dashboard-panel"><div class="panel-heading"><div><span class="eyebrow">Saved activity</span><h2>Recent check-ins</h2></div><button class="text-button" data-page="history">See history ↗</button></div><div id="recentAnalyses" class="recent-list"><div class="chart-loading">Loading history…</div></div></article><article class="dashboard-panel profile-snapshot"><span class="eyebrow">Your profile</span><h2>Skin notes</h2><div id="profileSnapshot" class="skin-notes"></div><button class="button secondary" data-page="profile">Update profile</button></article></section>`);
+    <section class="dashboard-lower"><article class="dashboard-panel"><div class="panel-heading"><div><span class="eyebrow">Saved activity</span><h2>Recent check-ins</h2></div><button class="text-button" data-page="history">See history ↗</button></div><div id="recentAnalyses" class="recent-list"><div class="chart-loading">Loading history…</div></div></article><article class="dashboard-panel profile-snapshot"><span class="eyebrow">Your profile</span><h2>Skin notes</h2><div id="profileSnapshot" class="skin-notes"></div><button class="button secondary" data-page="profile">Update profile</button></article></section>
+    <section class="dashboard-highlights" aria-label="Recent activity and guidance">
+      <article id="dashboardProgress" class="dashboard-panel dashboard-highlight"><div class="loading">Loading progress summary…</div></article>
+      <article id="dashboardCare" class="dashboard-panel dashboard-highlight"><div class="loading">Checking saved guidance…</div></article>
+      <article class="dashboard-panel dashboard-highlight"><div class="panel-heading"><div><span class="eyebrow">Account updates</span><h2>Recent notifications</h2></div><button class="text-button" data-page="notifications">View all ↗</button></div><div id="dashboardNotifications"><div class="loading">Loading notifications…</div></div></article>
+    </section>`);
   try {
     const [summary, chart, history] = await Promise.all([
       api("/api/progress/summary"), api("/api/progress/chart-data?page=1&limit=100"), api("/api/analysis/history?page=1&limit=5"),
@@ -244,10 +297,12 @@ async function renderDashboard() {
     const skinType = state.profile?.skin_type;
     const latestDate = latest ? new Date(latest.timestamp).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "No check-ins yet";
     metrics.innerHTML = `
+      <article class="metric-card"><div class="metric-topline"><span>Saved analyses</span><span class="metric-icon">◷</span></div><strong>${summary.total_analyses}</strong><small>${summary.total_analyses ? "Your personal analysis history" : "Your history starts with a photo"}</small></article>
       <article class="metric-card"><div class="metric-topline"><span>Latest acne detections</span><span class="metric-icon">◉</span></div><strong>${latest ? latest.detection_count : "—"}</strong><small>${latest ? `From ${escapeHtml(latestDate)}` : "Upload an image to begin"}</small></article>
-      <article class="metric-card"><div class="metric-topline"><span>Saved check-ins</span><span class="metric-icon">◷</span></div><strong>${summary.total_analyses}</strong><small>${summary.total_analyses ? "Your personal analysis history" : "Your history starts with a photo"}</small></article>
+      <article class="metric-card"><div class="metric-topline"><span>Unread notifications</span><span class="metric-icon">♡</span></div><strong id="dashboardUnreadMetric">—</strong><small>From your account updates</small></article>
       <article class="metric-card"><div class="metric-topline"><span>Self-reported skin type</span><span class="metric-icon">✳</span></div><strong class="metric-word">${escapeHtml(skinType || "Not set")}</strong><small>${skinType ? "From your profile" : "Add a skin type in your profile"}</small></article>`;
     document.querySelector("#dashboardChart").innerHTML = dashboardChartMarkup(chart.items);
+    document.querySelector("#dashboardProgress").innerHTML = dashboardProgressMarkup(summary);
     const latestInfo = document.querySelector("#latestAnalysisInfo");
     const photo = document.querySelector("#latestPhoto");
     if (latest) {
@@ -276,9 +331,62 @@ async function renderDashboard() {
       ["Allergies", state.profile?.allergies?.length ? state.profile.allergies.join(", ") : "None listed"],
     ];
     profileSnapshot.innerHTML = details.map(([label, value]) => `<div class="skin-note-row"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join("");
+
+    const readOptional = (request) => request.then((value) => ({ value })).catch((error) => ({ error }));
+    const [notificationsResult, unreadResult, recommendationResult] = await Promise.all([
+      readOptional(api("/api/notifications?page=1&limit=3")),
+      readOptional(api("/api/notifications/unread-count")),
+      latest
+        ? readOptional(api(`/api/recommendations/${encodeURIComponent(latest.analysis_id)}`))
+        : Promise.resolve({ value: null }),
+    ]);
+    const unreadMetric = document.querySelector("#dashboardUnreadMetric");
+    if (unreadResult.value) {
+      state.unreadCount = unreadResult.value.unread_count;
+      if (unreadMetric) unreadMetric.textContent = String(state.unreadCount);
+      updateNotificationBadge();
+    } else if (unreadMetric) {
+      unreadMetric.textContent = "—";
+      unreadMetric.setAttribute("aria-label", unreadResult.error.message);
+    }
+
+    const notificationContent = document.querySelector("#dashboardNotifications");
+    if (notificationContent) {
+      notificationContent.innerHTML = notificationsResult.error
+        ? `<div class="notice error">${escapeHtml(notificationsResult.error.message)}</div>`
+        : dashboardNotificationsMarkup(notificationsResult.value.items || []);
+    }
+
+    const careContent = document.querySelector("#dashboardCare");
+    if (careContent) {
+      if (!latest) {
+        careContent.innerHTML = `<div class="panel-heading"><div><span class="eyebrow">Saved guidance</span><h2>Your latest routine</h2></div></div><div class="empty">Save an analysis before opening its related guidance.</div><button class="button secondary" data-page="analyze">Start an analysis</button>`;
+        careContent.querySelector("[data-page]")?.addEventListener("click", () => { state.page = "analyze"; render(); });
+      } else if (recommendationResult.value) {
+        careContent.innerHTML = dashboardCareMarkup(recommendationResult.value);
+        document.querySelector("#dashboardCareAction")?.addEventListener("click", () => {
+          state.selectedAnalysisId = latest.analysis_id;
+          state.page = "care";
+          render();
+        });
+      } else if (recommendationResult.error.status === 404) {
+        careContent.innerHTML = `<div class="panel-heading"><div><span class="eyebrow">Saved guidance</span><h2>Your latest routine</h2></div></div><div class="empty">No saved guidance is available for this check-in yet.</div><button id="dashboardCareAction" class="button secondary">Open routine guidance</button>`;
+        document.querySelector("#dashboardCareAction")?.addEventListener("click", () => {
+          state.selectedAnalysisId = latest.analysis_id;
+          state.page = "care";
+          render();
+        });
+      } else {
+        careContent.innerHTML = `<div class="notice error">${escapeHtml(recommendationResult.error.message)}</div>`;
+      }
+    }
   } catch (error) {
     const metrics = document.querySelector("#dashboardMetrics");
     if (metrics) metrics.innerHTML = `<div class="notice error dashboard-error">${escapeHtml(error.message)}</div>`;
+    for (const id of ["dashboardChart", "recentAnalyses", "dashboardProgress", "dashboardCare", "dashboardNotifications"]) {
+      const target = document.querySelector(`#${id}`);
+      if (target) target.innerHTML = `<div class="notice error">${escapeHtml(error.message)}</div>`;
+    }
   }
 }
 
@@ -344,31 +452,62 @@ function renderOnboarding() {
 
 function renderAnalyze() {
   shell(`
-    <section class="card">
-      <h3>Start with a photo</h3><p class="card-intro">Use a clear, well-lit image. JPEG, PNG, and WebP up to 5 MB are supported.</p>
+    <section class="card analysis-upload-card">
+      <div class="section-title analysis-intro"><div><div class="eyebrow">Private skin check-in</div><h3>Start with a photo</h3><p class="card-intro">Choose a clear, well-lit image. JPEG, PNG, and WebP up to 5 MB are supported.</p></div><span class="analysis-target">Acne observations only</span></div>
       <form id="analysisForm">
-        <label class="dropzone" for="photo"><div><span class="drop-icon">＋</span><strong>Choose a skin image</strong><small>Click to select a photo from your device</small><img id="preview" class="preview" alt="Selected photo preview" hidden /></div><input id="photo" name="file" type="file" accept="image/jpeg,image/png,image/webp" required /></label>
-        <div class="button-row" style="margin-top:14px"><button class="button" type="submit">Analyze image</button><span id="analysisStatus" class="inline-status" role="status"></span></div>
+        <label class="dropzone analysis-dropzone" for="photo"><div class="dropzone-content"><span class="drop-icon">＋</span><strong>Choose an image from your device</strong><small>The selected image is uploaded to your account for analysis and saved with the result.</small><span id="selectedFileName" class="selected-file-name" hidden></span><img id="preview" class="preview" alt="Preview of the selected skin image" hidden /></div><input id="photo" name="file" class="sr-only" type="file" accept="image/jpeg,image/png,image/webp" required /></label>
+        <div class="button-row analysis-actions"><button class="button" type="submit">Analyze image</button><span id="analysisStatus" class="inline-status" role="status" aria-live="polite"></span></div>
       </form>
-      <p class="notice">This tool looks for acne only. Its detections are not a diagnosis or a clinical measure of acne severity.</p>
+      <p class="notice analysis-disclaimer">SkinSense AI provides AI-generated observations for informational purposes only. It is not a medical diagnosis.</p>
     </section>
-    <section id="analysisResult" class="card" hidden></section>`);
+    <section id="analysisResult" class="card analysis-result-card" aria-live="polite" hidden></section>`);
   const input = document.querySelector("#photo");
   input.addEventListener("change", () => {
     const file = input.files?.[0];
+    if (state.selectedPreviewUrl) URL.revokeObjectURL(state.selectedPreviewUrl);
+    state.selectedPreviewUrl = "";
     state.selectedFile = file || null;
     const preview = document.querySelector("#preview");
-    if (file) { preview.src = URL.createObjectURL(file); preview.hidden = false; }
-    else preview.hidden = true;
+    const fileName = document.querySelector("#selectedFileName");
+    if (file) {
+      state.selectedPreviewUrl = URL.createObjectURL(file);
+      preview.src = state.selectedPreviewUrl;
+      preview.hidden = false;
+      fileName.textContent = file.name;
+      fileName.hidden = false;
+    } else {
+      preview.removeAttribute("src");
+      preview.hidden = true;
+      fileName.textContent = "";
+      fileName.hidden = true;
+    }
+    setStatus("analysisStatus", "");
   });
   document.querySelector("#analysisForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     const button = event.currentTarget.querySelector("button[type=submit]");
+    const file = state.selectedFile;
+    if (!file) {
+      setStatus("analysisStatus", "Choose an image before starting the analysis.", "error");
+      return;
+    }
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setStatus("analysisStatus", "Choose a supported JPEG, PNG, or WebP image.", "error");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setStatus("analysisStatus", "The selected image exceeds the 5 MB upload limit.", "error");
+      return;
+    }
+    const form = event.currentTarget;
+    const originalLabel = button.textContent;
     button.disabled = true;
+    button.innerHTML = `<span class="spinner" aria-hidden="true"></span> Analyzing…`;
+    form.setAttribute("aria-busy", "true");
     setStatus("analysisStatus", "Analyzing and saving your observation…");
     try {
       const body = new FormData();
-      body.append("file", state.selectedFile);
+      body.append("file", file);
       const result = await api("/api/analysis/predict", { method: "POST", body });
       state.latestAnalysis = result;
       state.selectedAnalysisId = result.analysis_id;
@@ -378,27 +517,55 @@ function renderAnalyze() {
       document.querySelector("#getCarePlan").addEventListener("click", () => { state.page = "care"; state.selectedAnalysisId = result.analysis_id; render(); });
       setStatus("analysisStatus", "Your observation has been saved.");
     } catch (error) { setStatus("analysisStatus", error.message, "error"); }
-    finally { button.disabled = false; }
+    finally {
+      button.disabled = false;
+      button.textContent = originalLabel;
+      form.removeAttribute("aria-busy");
+    }
   });
 }
 
 function resultMarkup(result) {
   const detections = result.detections || [];
+  const confidenceThreshold = Number.isFinite(result.model?.confidence_threshold)
+    ? `${Math.round(result.model.confidence_threshold * 100)}%`
+    : "Not provided";
   return `<div class="section-title"><div><div class="eyebrow">Saved observation</div><h3>Acne detection summary</h3></div><span class="pill">${escapeHtml(result.model?.name || "Model")}</span></div>
-    <div class="grid-3"><div class="metric"><span>Detected regions</span><strong>${Number(result.detection_count) || 0}</strong></div><div class="metric"><span>Image analysis</span><strong style="font-size:16px">${detections.length ? "Regions found" : "None found"}</strong></div><div class="metric"><span>Confidence setting</span><strong style="font-size:16px">${Math.round((result.model?.confidence_threshold ?? 0.25) * 100)}%</strong></div></div>
-    ${detections.length ? `<div class="section-title"><h3>Detection details</h3></div><ul class="list">${detections.map((d, i) => `<li><strong>Region ${i + 1} · ${Math.round(d.confidence * 100)}% confidence</strong><p>Image bounds: ${Object.values(d.bounding_box || {}).map((v) => Math.round(v)).join(", ")}</p></li>`).join("")}</ul>` : `<p class="notice">No acne regions were detected in this image. A lack of detections does not rule out a skin concern.</p>`}
-    <p class="notice">Counts are model observations, not clinical severity or evidence of improvement. Lighting, angle, image quality, and other capture differences can affect results.</p>
+    <div class="grid-3 result-metrics"><div class="metric"><span>Detected regions</span><strong>${Number.isFinite(result.detection_count) ? result.detection_count : "—"}</strong></div><div class="metric"><span>Image analysis</span><strong class="metric-label">${detections.length ? "Regions found" : "None found"}</strong></div><div class="metric"><span>Model confidence threshold</span><strong class="metric-label">${escapeHtml(confidenceThreshold)}</strong></div></div>
+    ${detections.length ? `<div class="section-title"><h3>Detection details</h3><span class="muted-copy">Confidence describes model output, not medical certainty.</span></div><ul class="list detection-list">${detections.map((d, i) => {
+      const box = d.bounding_box || {};
+      const coordinates = ["x1", "y1", "x2", "y2"].every((key) => Number.isFinite(box[key]))
+        ? `x1 ${Math.round(box.x1)}, y1 ${Math.round(box.y1)}, x2 ${Math.round(box.x2)}, y2 ${Math.round(box.y2)}`
+        : "Bounding box not provided";
+      const confidence = Number.isFinite(d.confidence) ? `${Math.round(d.confidence * 100)}%` : "Not provided";
+      return `<li><strong>Region ${i + 1} · ${escapeHtml(d.class || d.class_name || "Acne")} · ${escapeHtml(confidence)} confidence</strong><p>Image bounds: ${escapeHtml(coordinates)}</p></li>`;
+    }).join("")}</ul>` : `<p class="notice">No acne regions were detected in this image. A lack of detections does not rule out a skin concern.</p>`}
+    <p class="notice analysis-disclaimer">SkinSense AI provides AI-generated observations for informational purposes only. It is not a medical diagnosis.</p>
     <div class="button-row" style="margin-top:15px"><button id="getCarePlan" class="button">View general care guidance</button><span class="profile-chip">Saved ${new Date(result.timestamp).toLocaleString()}</span></div>`;
 }
 
 async function renderHistory() {
-  shell(`<section class="card"><h3>Your saved analyses</h3><p class="card-intro">Only analyses associated with your account appear here.</p><div id="historyContent" class="loading">Loading history…</div></section><section id="analysisDetail" class="card" hidden></section>`);
+  shell(`<section class="card history-card"><div class="panel-heading"><div><span class="eyebrow">Your skin journal</span><h2>Saved analyses</h2><p>Each check-in is linked to its saved image and model observation.</p></div><button class="button" data-page="analyze">New analysis</button></div><div id="historyContent" class="loading">Loading your saved check-ins…</div></section><section id="analysisDetail" class="card analysis-detail-card" hidden></section>`);
   try {
     const data = await api("/api/analysis/history?page=1&limit=50");
     const target = document.querySelector("#historyContent");
     if (!target) return;
     if (!data.items?.length) { target.innerHTML = `<div class="empty">No saved analyses yet. Start with a photo from the Analyze page.</div>`; return; }
-    target.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Date</th><th>Detections</th><th>Confidence threshold</th><th>Model</th><th></th></tr></thead><tbody>${data.items.map((item) => `<tr><td>${new Date(item.timestamp).toLocaleDateString()}</td><td>${item.detection_count}</td><td>${Math.round((item.model?.confidence_threshold ?? .25) * 100)}%</td><td>${escapeHtml(item.model?.name || "YOLO")}</td><td><div class="button-row"><button class="button secondary history-detail" data-id="${escapeHtml(item.analysis_id)}">Details</button><button class="button secondary history-care" data-id="${escapeHtml(item.analysis_id)}">Care guidance</button></div></td></tr>`).join("")}</tbody></table></div><p class="notice">These are model outputs, not clinical severity scores or proof of skin changes.</p>`;
+    target.innerHTML = `<div class="history-list">${data.items.map((item) => {
+      const date = new Date(item.timestamp);
+      const dateText = Number.isNaN(date.valueOf()) ? "Date unavailable" : date.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+      const threshold = Number.isFinite(item.model?.confidence_threshold)
+        ? `${Math.round(item.model.confidence_threshold * 100)}% threshold`
+        : "Threshold not provided";
+      return `<article class="history-entry">
+        <div class="history-entry-icon" aria-hidden="true">◉</div>
+        <div class="history-entry-content">
+          <div class="history-entry-heading"><div><span class="eyebrow">Acne check-in</span><h3>${escapeHtml(dateText)}</h3></div><span class="pill">${item.detection_count} ${item.detection_count === 1 ? "detection" : "detections"}</span></div>
+          <div class="history-entry-meta"><span>${escapeHtml(item.model?.name || "Model not provided")}</span><span>${escapeHtml(threshold)}</span><span>${item.image_id ? "Saved image available" : "No saved image linked"}</span></div>
+          <div class="button-row"><button class="button secondary history-detail" data-id="${escapeHtml(item.analysis_id)}">View details and image</button><button class="button ghost history-care" data-id="${escapeHtml(item.analysis_id)}">Care guidance</button></div>
+        </div>
+      </article>`;
+    }).join("")}</div><p class="notice">These are acne-model observations, not clinical severity scores or proof of skin changes.</p>`;
     document.querySelectorAll(".history-detail").forEach((button) => button.addEventListener("click", () => loadAnalysisDetail(button.dataset.id)));
     document.querySelectorAll(".history-care").forEach((button) => button.addEventListener("click", () => { state.selectedAnalysisId = button.dataset.id; state.page = "care"; render(); }));
   } catch (error) {
@@ -410,6 +577,9 @@ async function renderHistory() {
 function analysisDetailMarkup(result) {
   const detections = Array.isArray(result.detections) ? result.detections : [];
   const model = result.model || {};
+  const confidenceThreshold = Number.isFinite(model.confidence_threshold)
+    ? `${Math.round(model.confidence_threshold * 100)}%`
+    : "Not provided";
   const detectionMarkup = detections.length
     ? `<ul class="list">${detections.map((detection, index) => {
       const box = detection.bounding_box || {};
@@ -423,15 +593,17 @@ function analysisDetailMarkup(result) {
     }).join("")}</ul>`
     : `<p class="notice">No acne detections were returned for this analysis.</p>`;
   return `<div class="section-title"><div><div class="eyebrow">Saved analysis details</div><h3>${escapeHtml(result.condition || "Acne analysis")}</h3></div><button id="closeAnalysisDetail" class="button secondary">Close</button></div>
-    <div class="grid-3"><div class="metric"><span>Detection count</span><strong>${Number.isFinite(result.detection_count) ? result.detection_count : "—"}</strong></div><div class="metric"><span>Model</span><strong style="font-size:16px">${escapeHtml(model.name || "Not provided")}</strong></div><div class="metric"><span>Confidence threshold</span><strong style="font-size:16px">${Number.isFinite(model.confidence_threshold) ? `${Math.round(model.confidence_threshold * 100)}%` : "Not provided"}</strong></div></div>
+    <div class="grid-3 result-metrics"><div class="metric"><span>Detection count</span><strong>${Number.isFinite(result.detection_count) ? result.detection_count : "—"}</strong></div><div class="metric"><span>Model</span><strong class="metric-label">${escapeHtml(model.name || "Not provided")}</strong></div><div class="metric"><span>Confidence threshold</span><strong class="metric-label">${escapeHtml(confidenceThreshold)}</strong></div></div>
     <p class="profile-chip">Saved ${escapeHtml(result.timestamp ? new Date(result.timestamp).toLocaleString() : "time not provided")}</p>
+    ${result.image_id ? `<div id="analysisImagePreview" class="analysis-image-preview"><div class="loading">Loading saved image…</div></div>` : `<div class="empty analysis-image-empty">No saved image is linked to this analysis.</div>`}
     <div class="section-title"><h3>Detections</h3></div>${detectionMarkup}
-    <p class="notice">Acne detections are model observations, not a medical diagnosis or clinical severity measure.</p>`;
+    <p class="notice analysis-disclaimer">SkinSense AI provides AI-generated observations for informational purposes only. It is not a medical diagnosis.</p>`;
 }
 
 async function loadAnalysisDetail(analysisId) {
   const target = document.querySelector("#analysisDetail");
   if (!target) return;
+  clearDetailImage();
   state.viewedAnalysisId = analysisId;
   target.hidden = false;
   target.innerHTML = `<div class="loading">Loading analysis details…</div>`;
@@ -442,7 +614,22 @@ async function loadAnalysisDetail(analysisId) {
     document.querySelector("#closeAnalysisDetail")?.addEventListener("click", () => {
       target.hidden = true;
       state.viewedAnalysisId = "";
+      clearDetailImage();
     });
+    if (result.image_id) {
+      try {
+        const imageBlob = await apiBlob(`/images/${encodeURIComponent(result.image_id)}`);
+        const imageTarget = document.querySelector("#analysisImagePreview");
+        if (state.viewedAnalysisId !== analysisId || !imageTarget) return;
+        state.detailImageUrl = URL.createObjectURL(imageBlob);
+        imageTarget.innerHTML = `<img src="${state.detailImageUrl}" alt="Saved image for analysis from ${escapeHtml(new Date(result.timestamp).toLocaleDateString())}" /><span>Private image · visible only in your account</span>`;
+      } catch {
+        const imageTarget = document.querySelector("#analysisImagePreview");
+        if (state.viewedAnalysisId === analysisId && imageTarget) {
+          imageTarget.innerHTML = `<div class="empty">The saved image is unavailable. Analysis details are still available.</div>`;
+        }
+      }
+    }
   } catch (error) {
     if (state.viewedAnalysisId === analysisId && document.querySelector("#analysisDetail")) {
       target.innerHTML = `<div class="notice error">${escapeHtml(error.message)}</div>`;
@@ -467,14 +654,19 @@ async function loadCare(analysisId = state.selectedAnalysisId) {
 }
 
 function routineMarkup(title, routine) {
-  return `<div><h3>${title}</h3><ol class="list">${(routine?.steps || []).map((step) => `<li><strong>${escapeHtml(step.product_type.replaceAll("_", " "))}</strong><p>${escapeHtml(step.instruction)}</p></li>`).join("") || "<li>No steps available.</li>"}</ol></div>`;
+  const steps = routine?.steps || [];
+  return `<section class="routine-block"><h3>${escapeHtml(title)}</h3>${steps.length
+    ? `<ol class="routine-steps">${steps.map((step) => `<li><span>${Number.isFinite(step.order) ? step.order : "•"}</span><div><strong>${escapeHtml(step.product_type.replaceAll("_", " "))}</strong><p>${escapeHtml(step.instruction)}</p></div></li>`).join("")}</ol>`
+    : `<div class="empty">No steps available.</div>`}</section>`;
 }
 
 function recommendationMarkup(data) {
   return `<div class="section-title"><div><div class="eyebrow">Personalized general guidance</div><h3>${data.ai_detected_acne ? "A gentle routine to explore" : "Support your everyday routine"}</h3></div><span class="pill">Knowledge base ${escapeHtml(data.knowledge_base_version)}</span></div>
     <p class="notice">${escapeHtml(data.detection_count_note)}</p>
-    <div class="grid-2" style="margin-top:16px">${routineMarkup("Morning", data.morning_routine)}${routineMarkup("Evening", data.evening_routine)}</div>
+    ${data.personalization_notes?.length ? `<ul class="personalization-notes">${data.personalization_notes.map((note) => `<li>${escapeHtml(note)}</li>`).join("")}</ul>` : ""}
+    <div class="grid-2 recommendation-routines">${routineMarkup("Morning", data.morning_routine)}${routineMarkup("Evening", data.evening_routine)}</div>
     <div class="section-title"><h3>Ingredient notes</h3></div><ul class="list">${(data.ingredient_recommendations || []).map((item) => `<li><strong>${escapeHtml(item.name)} <span class="pill">${escapeHtml(item.general_purpose)}</span></strong><p>${escapeHtml(item.explanation)} ${escapeHtml(item.suitability_note)}</p>${item.precautions?.length ? `<p style="margin-top:6px">Care: ${item.precautions.map(escapeHtml).join(" ")}</p>` : ""}</li>`).join("") || "<li>No ingredient suggestions for this analysis.</li>"}</ul>
+    ${data.excluded_ingredients?.length ? `<p class="profile-chip">Excluded based on your profile: ${data.excluded_ingredients.map(escapeHtml).join(", ")}</p>` : ""}
     ${(data.cautions || []).length ? `<div class="notice warning">${data.cautions.map(escapeHtml).join(" ")}</div>` : ""}`;
 }
 
@@ -626,9 +818,9 @@ function updateNotificationBadge() {
 
 async function renderNotifications() {
   shell(`<section class="card">
-    <div class="panel-heading"><div><span class="eyebrow">Account updates</span><h2>Notifications</h2><p id="notificationUnreadCount">Loading unread count…</p></div><button id="markAllNotificationsRead" class="button secondary">Mark all as read</button></div>
+    <div class="panel-heading"><div><span class="eyebrow">Account updates</span><h2>Notifications</h2><p id="notificationUnreadCount">Loading unread count…</p></div><button id="markAllNotificationsRead" class="button secondary" disabled>Mark all as read</button></div>
     <p id="notificationStatus" class="inline-status" role="status"></p>
-    <div id="notificationsContent" class="loading">Loading notifications…</div>
+    <div id="notificationsContent" class="loading" aria-live="polite">Loading notifications…</div>
   </section>`);
   await loadNotifications(state.notificationsPage);
 }
@@ -654,15 +846,17 @@ async function loadNotifications(page = state.notificationsPage) {
     updateNotificationBadge();
     const unreadCount = document.querySelector("#notificationUnreadCount");
     if (unreadCount) unreadCount.textContent = `${state.unreadCount} unread`;
+    const markAllButton = document.querySelector("#markAllNotificationsRead");
+    if (markAllButton) markAllButton.disabled = state.unreadCount === 0;
     const items = data.items || [];
     target.innerHTML = items.length
-      ? `<ul class="list">${items.map((item) => `<li>
-          <div class="section-title"><strong>${escapeHtml(item.title)}</strong><span class="pill">${escapeHtml(item.notification_type.replaceAll("_", " "))}</span></div>
+      ? `<ul class="list notifications-list">${items.map((item) => `<li class="notification-card ${item.is_read ? "" : "is-unread"}">
+          <div class="notification-heading"><span class="notification-indicator" aria-hidden="true"></span><div><div class="notification-title-row"><strong>${escapeHtml(item.title)}</strong><span class="notification-read-state">${item.is_read ? "Read" : "Unread"}</span></div><span class="pill">${escapeHtml(item.notification_type.replaceAll("_", " "))}</span></div></div>
           <p>${escapeHtml(item.message)}</p>
-          <p class="muted-copy">${escapeHtml(new Date(item.created_at).toLocaleString())}${item.related_analysis_id ? ` · Analysis ${escapeHtml(item.related_analysis_id)}` : ""}</p>
+          <p class="muted-copy"><time datetime="${escapeHtml(item.created_at)}">${escapeHtml(new Date(item.created_at).toLocaleString())}</time>${item.related_analysis_id ? ` · Analysis ${escapeHtml(item.related_analysis_id)}` : ""}</p>
           <div class="button-row" style="margin-top:10px">
-            ${item.is_read ? `<span class="profile-chip">Read</span>` : `<button class="button secondary notification-action" data-action="read" data-id="${escapeHtml(item.notification_id)}">Mark as read</button>`}
-            <button class="button danger notification-action" data-action="delete" data-id="${escapeHtml(item.notification_id)}">Delete</button>
+            ${item.is_read ? "" : `<button class="button secondary notification-action" data-action="read" data-id="${escapeHtml(item.notification_id)}" aria-label="Mark ${escapeHtml(item.title)} as read">Mark as read</button>`}
+            <button class="button danger notification-action" data-action="delete" data-id="${escapeHtml(item.notification_id)}" aria-label="Delete ${escapeHtml(item.title)}">Delete</button>
           </div>
         </li>`).join("")}</ul>
         <div class="button-row" style="margin-top:14px"><button id="previousNotifications" class="button secondary" ${data.page <= 1 ? "disabled" : ""}>Previous</button><span class="profile-chip">Page ${data.page} of ${lastPage}</span><button id="nextNotifications" class="button secondary" ${data.page >= lastPage ? "disabled" : ""}>Next</button></div>`
@@ -794,6 +988,8 @@ function renderProfile() {
 }
 
 function render() {
+  if (state.page !== "analyze") clearSelectedPreview();
+  if (state.page !== "history") clearDetailImage();
   if (!state.token) { if (state.page === "auth") renderAuth(); else renderLanding(); return; }
   const renderers = { onboarding: renderOnboarding, dashboard: renderDashboard, analyze: renderAnalyze, history: renderHistory, care: renderCare, ingredients: renderIngredients, progress: renderProgress, notifications: renderNotifications, profile: renderProfile, community: renderCommunity };
   (renderers[state.page] || renderAnalyze)();
